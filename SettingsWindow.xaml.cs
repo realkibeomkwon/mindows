@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Principal;
 using System.Windows;
@@ -345,8 +346,16 @@ public partial class SettingsWindow : Window
     {
         // Earlier builds used the Run key, which Explorer starts a minute or more after sign-in.
         Registry.CurrentUser.OpenSubKey(RunKey, writable: true)?.DeleteValue("Mindows", throwOnMissingValue: false);
-        if (LaunchAtLogin.IsChecked == true) TaskFolder().RegisterTask(TaskName, LogonTaskXml(), 6 /* CREATE_OR_UPDATE */, null, null, 3 /* INTERACTIVE_TOKEN */);
-        else if (LogonTaskExists()) TaskFolder().DeleteTask(TaskName, 0);
+        try
+        {
+            if (LaunchAtLogin.IsChecked == true) TaskFolder().RegisterTask(TaskName, LogonTaskXml(), 6 /* CREATE_OR_UPDATE */, null, null, 3 /* INTERACTIVE_TOKEN */);
+            else if (LogonTaskExists()) TaskFolder().DeleteTask(TaskName, 0);
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException) // an unhandled one would end Mindows
+        {
+            MessageBox.Show($"로그인 시 자동 실행을 바꾸지 못했습니다.\n\n{ex.Message}", "Mindows", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LaunchAtLogin.IsChecked = LogonTaskExists();
+        }
     }
 
     static dynamic TaskFolder()
@@ -359,7 +368,7 @@ public partial class SettingsWindow : Window
     static bool LogonTaskExists()
     {
         try { TaskFolder().GetTask(TaskName); return true; }
-        catch (FileNotFoundException) { return false; }
+        catch (Exception e) when (e is FileNotFoundException or COMException or UnauthorizedAccessException) { return false; } // Sync runs this on every activation
     }
 
     /// <summary>
