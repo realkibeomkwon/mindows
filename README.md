@@ -22,7 +22,7 @@ dotnet run -c Release -- --restore
 
 [Inno Setup 6](https://jrsoftware.org/isinfo.php)이 필요합니다(`winget install JRSoftware.InnoSetup`).
 
-보조 키가 지정된 핫 코너를 관리자 권한 앱 위에서도 쓰려면 Mindows를 uiAccess로 실행해야 하며, 이를 위해 (1) 신뢰된 인증서로 서명하고 (2) Program Files에서 실행해야 합니다. 이 PC에서만 신뢰하는 자체 서명 인증서를 씁니다.
+보조 키가 지정된 핫 코너를 관리자 권한 앱 위에서도 쓰려면 Mindows를 uiAccess로 실행해야 하며, 이를 위해 (1) 신뢰된 인증서로 서명하고 (2) Program Files에서 실행해야 합니다. 자체 서명 인증서를 씁니다.
 
 1. 인증서 설정(PC마다 한 번, 관리자 PowerShell): `installer\New-SigningCert.ps1`을 실행합니다. 개인 키는 내보낼 수 없게 현재 사용자 저장소에 만들고, 공개 인증서만 이 PC의 신뢰할 수 있는 루트에 등록합니다. 이미 만든 인증서가 있으면 다시 만들지 않습니다. 만료일은 30년입니다. 서명에 타임스탬프가 없어 인증서가 만료되면 Mindows가 시작되지 않습니다.
 2. 게시와 서명: `-p:UiAccess=true`를 붙이면 uiAccess 매니페스트(`app.uiaccess.manifest`)를 넣고 게시 후 signtool(Windows SDK)로 서명합니다. 인증서가 없으면 게시가 실패합니다. 이 속성 없이 게시하거나 `dotnet run`을 쓰면 uiAccess가 없는 일반 빌드가 만들어집니다. 서명에 실패하면 `publish`에 서명되지 않은 uiAccess 실행 파일이 남으니 사용하지 마세요.
@@ -36,19 +36,21 @@ iscc installer\Mindows.iss
 `installer\Output\MindowsSetup-<버전>.exe`가 만들어집니다. 버전은 `Mindows.csproj`의 `<Version>`을 따릅니다. .NET 런타임을 포함하므로 대상 PC에 런타임을 따로 설치할 필요가 없습니다.
 
 - 관리자 권한(UAC)으로 `C:\Program Files\Mindows`에 설치하고, 시작 메뉴에 바로 가기를 만듭니다.
+- 서명 인증서의 공개 부분(`installer\MindowsSigning.cer`)을 대상 PC의 신뢰할 수 있는 루트 인증 기관에 등록합니다. 이 인증서를 신뢰하지 않으면 uiAccess 실행 파일이 시작되지 않습니다. 인증서를 새로 만들었다면 이 파일도 새 인증서의 공개 부분으로 바꿔야 합니다.
 - 예전 사용자별 설치(`%LOCALAPPDATA%\Programs\Mindows`)가 있으면 먼저 제거합니다. 이때 로그인 시 자동 실행 작업도 함께 지워지므로, 설치 후 Mindows 설정에서 로그인 시 자동 실행을 다시 켜야 합니다. 이전 설치를 제거한 뒤 설치를 취소하면 Mindows가 설치되지 않은 상태로 남습니다. 설치 프로그램을 다른 계정의 관리자 권한으로 올려 실행하면 이전 설치를 찾지 못합니다.
 - 업그레이드할 때는 실행 중인 Mindows를 종료하고 작업 표시줄을 복원한 뒤 파일을 교체합니다.
-- 제거할 때는 Mindows를 종료하고 작업 표시줄을 복원하며, 로그인 시 자동 실행 작업도 삭제합니다. `%APPDATA%\Mindows`의 설정은 남깁니다.
+- 제거할 때는 Mindows를 종료하고 작업 표시줄을 복원하며, 로그인 시 자동 실행 작업도 삭제합니다. `%APPDATA%\Mindows`의 설정과 신뢰할 수 있는 루트에 등록한 인증서는 남깁니다.
 
 ## 기능
 
 **메뉴 바**
-- 로고 메뉴: 이 PC에 관하여, 시스템 설정, 작업 관리자, 잠자기, 재시동, 시스템 종료, 화면 잠금, 로그아웃, Mindows 설정, Mindows 종료
+- 로고 메뉴: 이 PC에 관하여, 시스템 설정, 작업 관리자, 잠자기, 재시동, 시스템 종료, 화면 잠금, 로그아웃, Mindows 설정, Mindows 종료. 우클릭하면 Win+X 메뉴와 같은 바로 가기(설치된 앱, 장치 관리자, 터미널(관리자) 등)가 열립니다.
 - 현재 앱 이름(굵게): 가리기, 기타 가리기, 종료
 - 윈도우 메뉴: 최소화, 확대/축소, 닫기, 앱의 창 목록
 - 오른쪽: 트레이 아이콘, 한/영 표시, 네트워크, 배터리, 빠른 설정(Win+A), 시계(Win+N 알림 센터)
 - 트레이 아이콘: Mindows가 알림 영역 호스트 역할을 맡아([ManagedShell](https://github.com/cairoshell/ManagedShell)), 앱의 트레이 아이콘을 메뉴 바에 표시합니다. 클릭과 우클릭은 해당 앱으로 전달됩니다. 네트워크와 볼륨 아이콘은 시계 쪽에 고정됩니다.
 - AI 사용량: 별도 앱인 [UsageBar](../usagebar)가 실행 중이면, 트레이 아이콘 왼쪽에 공급자(Claude, Codex, Grok)별 로고와 남은 사용량(%)을 표시합니다. 마지막 갱신에 실패한 항목은 흐리게 표시되며, 항목을 클릭하면 UsageBar의 상세 팝업이 열립니다. Ctrl을 누른 채 항목을 끌면 UsageBar 항목끼리 순서가 바뀝니다. 이때 UsageBar 자체의 트레이 아이콘은 메뉴 바에 표시하지 않습니다.
+- BTC/USDT: AI 사용량 왼쪽에 Binance의 BTC/USDT 가격과 24시간 변동률을 표시합니다. 연결이 끊긴 동안에는 숨기며, 설정에서 끄면 Binance에 연결하지 않습니다.
 
 **Dock**
 - 검색(Win+S), 고정 앱과 실행 중인 앱, 실행 표시 점, 알림 배지, 휴지통
@@ -67,7 +69,7 @@ iscc installer\Mindows.iss
 
 로고 메뉴 → **Mindows 설정...**을 선택하면 설정 창이 열립니다. 왼쪽에서 카테고리를 고르면 오른쪽에 해당 항목이 표시되며, 변경 사항은 즉시 적용되고 저장됩니다.
 
-- 일반: 로그인 시 자동 실행. 작업 스케줄러에 로그온 시 실행되는 `Mindows` 작업을 등록하며, 지금 실행 중인 Mindows.exe의 경로가 기록됩니다. `HKCU\...\CurrentVersion\Run`과 달리 Explorer의 시작 프로그램 지연을 기다리지 않으므로 로그인 직후 실행됩니다.
+- 일반: 로그인 시 자동 실행, BTC/USDT 표시. 로그인 시 자동 실행은 작업 스케줄러에 로그온 시 실행되는 `Mindows` 작업을 등록하며, 지금 실행 중인 Mindows.exe의 경로가 기록됩니다. `HKCU\...\CurrentVersion\Run`과 달리 Explorer의 시작 프로그램 지연을 기다리지 않으므로 로그인 직후 실행됩니다.
 - 외관: 창 투명 효과(Windows의 투명 효과 설정과 같은 값), 메뉴 막대 투명
 - Dock: 크기(슬라이더 또는 숫자 입력), 확대 효과, 자동으로 Dock 가리기 및 보기, 가리기 및 보기 애니메이션(끄면 즉시 사라지고 나타남)
 - 트레이 아이콘: 메뉴 바에 표시할 최대 개수(넘는 아이콘은 더 보기 메뉴로 이동)와 아이콘별 표시 여부. 메뉴 바에서 Ctrl을 누른 채 아이콘을 끌면 순서가 바뀝니다.
@@ -88,6 +90,7 @@ iscc installer\Mindows.iss
 - `DockAutoHide`: Dock 자동 가리기 사용 여부
 - `DockAutoHideAnimation`: 자동 가리기 시 미끄러지는 애니메이션 사용 여부
 - `MenuBarTransparent`: 메뉴 바 배경을 투명하게 할지 여부
+- `ShowBtcTicker`: 메뉴 바에 BTC/USDT 가격을 표시할지 여부. 끄면 Binance에 연결하지 않습니다.
 - `TrayOrder`: 메뉴 바에 놓이는 순서대로 나열한 트레이 아이콘 식별자. `null`이면 네트워크와 볼륨만 시계 옆에 고정됩니다.
 - `UsageOrder`: 메뉴 바에 놓이는 순서대로 나열한 UsageBar 공급자 id. 여기에 없는 공급자는 그 뒤에 UsageBar의 순서대로 놓입니다.
 - `HiddenTrayIcons`: 설정에서 끈 트레이 아이콘의 식별자
