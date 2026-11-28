@@ -69,6 +69,8 @@ public class Config
             {
                 loaded.DockIconSize = Math.Clamp(loaded.DockIconSize, MinIconSize, MaxIconSize); // hand-edited file
                 loaded.MaxTrayIcons = Math.Max(loaded.MaxTrayIcons, 0);
+                loaded.Pinned ??= new();
+                loaded.UsageOrder ??= Array.Empty<string>();
                 loaded.HiddenTrayIcons ??= Array.Empty<string>();
                 if (loaded.HotCorners is not { Length: 4 } || loaded.HotCorners.Any(c => c is null)) loaded.HotCorners = new Config().HotCorners;
                 if (loaded.DesktopShortcuts is not { Length: 9 } || loaded.DesktopShortcuts.Any(s => s is null)) loaded.DesktopShortcuts = new Config().DesktopShortcuts;
