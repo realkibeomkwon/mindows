@@ -106,7 +106,14 @@ static class IconLoader
         return image;
     }
 
+    /// <summary>Never throws: an icon the shell fails on counts as none, instead of ending Mindows from the loader thread.</summary>
     static ImageSource? Load(string path)
+    {
+        try { return Extract(path); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return null; }
+    }
+
+    static ImageSource? Extract(string path)
     {
         // The shell pads an exe icon without a 256px image to a 48px one centered in the frame; its own resource scales.
         if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
