@@ -99,7 +99,7 @@ sealed class ShelfBlur
     {
         (this.dock, this.root) = (dock, root);
         dock.IsVisibleChanged += (_, _) => Apply(); // the dock hides itself for full-screen apps and the lock screen
-        dock.Closed += (_, _) => DestroyWindow(hwnd);
+        dock.Closed += (_, _) => Release();
         if (all.Count == 0)
         {
             SetWinEventHook(3, 3, IntPtr.Zero, windowsChanged, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND, out of context
@@ -123,12 +123,17 @@ sealed class ShelfBlur
     void Rebuild()
     {
         if (hwnd == IntPtr.Zero) return;
+        Release();
+        Apply();
+    }
+
+    void Release()
+    {
         target?.Dispose(); // the old compositor and its target would otherwise stay alive for good
         compositor?.Dispose();
         (target, compositor) = (null, null);
         DestroyWindow(hwnd);
         (hwnd, applied) = (IntPtr.Zero, default);
-        Apply();
     }
 
     /// <summary>
