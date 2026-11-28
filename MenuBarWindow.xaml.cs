@@ -462,7 +462,7 @@ public partial class MenuBarWindow : Window
     {
         if (!secondary) ReadySearch();
         UpdateNetwork();
-        UpdateVolume();
+        if (tray != null) UpdateVolume(); // only the tray's volume icon shows it
         UpdateUsage();
         // A UWP frame gets its app child only after it comes to the front, so resolve again.
         OnForeground(GetForegroundWindow());
