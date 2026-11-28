@@ -97,10 +97,19 @@ public class Config
         return config;
     }
 
-    public void Save() =>
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions
+    /// <summary>Writes a temporary file and swaps it in, so a crash or power cut mid-write can't leave a broken file that resets every setting.</summary>
+    public void Save()
+    {
+        var temp = FilePath + ".tmp";
+        using (var file = File.Create(temp))
         {
-            WriteIndented = true,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        }));
+            JsonSerializer.Serialize(file, this, new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
+            file.Flush(flushToDisk: true);
+        }
+        File.Move(temp, FilePath, overwrite: true);
+    }
 }
