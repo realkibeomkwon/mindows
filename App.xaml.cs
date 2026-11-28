@@ -132,8 +132,12 @@ public partial class App : Application
         Taskbar.Restore();
     }
 
+    static bool crashed;
+
     static void Crash(object error)
     {
+        if (crashed) return; // an unhandled UI exception reaches both handlers
+        crashed = true;
         Teardown();
         Log(error);
     }
