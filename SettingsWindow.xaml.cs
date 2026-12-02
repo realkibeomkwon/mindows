@@ -99,26 +99,34 @@ public partial class SettingsWindow : Window
         WallpaperPreview.Source = Wallpaper();
         MaxTrayBox.Text = $"{config.MaxTrayIcons}";
         SyncTrayList();
-        SyncDesktopList();
+        SyncShortcutLists();
         syncing = false;
     }
 
-    /// <summary>One shortcut field per desktop number, kept whether or not that desktop exists right now.</summary>
-    void SyncDesktopList()
+    /// <summary>The shortcut fields: one per desktop number, kept whether or not that desktop exists right now, and one per window placement.</summary>
+    void SyncShortcutLists()
     {
         if (recording != null) return; // rebuilding would drop the field being recorded
-        DesktopList.Children.Clear();
-        for (var i = 0; i < 9; i++)
+        FillShortcutList(DesktopList, Enumerable.Range(1, 9).Select(n => $"데스크탑 {n}").ToArray(), config.DesktopShortcuts, VirtualDesktops.Failed);
+        FillShortcutList(WindowShortcutList, WindowLayout.ShortcutNames, config.WindowShortcuts, WindowLayout.Failed);
+        DesktopCount.Text = $"현재 데스크탑은 {Math.Max(VirtualDesktops.List().Length, 1)}개입니다. Ctrl+Win+D로 새 데스크탑을 추가할 수 있습니다.";
+    }
+
+    void FillShortcutList(StackPanel list, string[] labels, DesktopShortcut[] shortcuts, bool[] failed)
+    {
+        list.Children.Clear();
+        for (var i = 0; i < labels.Length; i++)
         {
-            if (i > 0) DesktopList.Children.Add(new Border { Style = (Style)FindResource("RowLine") });
-            var label = $"데스크탑 {i + 1}";
-            var field = new Button { Style = (Style)FindResource("KeyButton"), Content = VirtualDesktops.Describe(config.DesktopShortcuts[i]), Tag = i };
+            if (i > 0) list.Children.Add(new Border { Style = (Style)FindResource("RowLine") });
+            var label = labels[i];
+            var field = new Button { Style = (Style)FindResource("KeyButton"), Content = VirtualDesktops.Describe(shortcuts[i]) };
             System.Windows.Automation.AutomationProperties.SetName(field, label);
-            field.Click += DesktopShortcut_Click;
+            var index = i;
+            field.Click += (_, _) => RecordShortcut(field, shortcuts, index);
             DockPanel.SetDock(field, Dock.Right);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = label });
-            if (VirtualDesktops.Failed[i])
+            if (failed[i])
                 text.Children.Add(new TextBlock
                 {
                     Text = "다른 앱이 이미 사용 중인 단축키입니다.", FontSize = 11,
@@ -127,23 +135,27 @@ public partial class SettingsWindow : Window
             var row = new DockPanel { Style = (Style)FindResource("Row") };
             row.Children.Add(field);
             row.Children.Add(text);
-            DesktopList.Children.Add(row);
+            list.Children.Add(row);
         }
-        DesktopCount.Text = $"현재 데스크탑은 {Math.Max(VirtualDesktops.List().Length, 1)}개입니다. Ctrl+Win+D로 새 데스크탑을 추가할 수 있습니다.";
+    }
+
+    static void ApplyShortcuts(bool register = true)
+    {
+        VirtualDesktops.Apply(register);
+        WindowLayout.Apply(register);
     }
 
     Button? recording;
 
     /// <summary>
     /// Records the next combination pressed on the field: Esc cancels, Backspace or Delete clears it. Mindows lets go of its
-    /// shortcuts meanwhile, or pressing one would switch desktops instead of reaching the field.
+    /// shortcuts meanwhile, or pressing one would switch desktops or move a window instead of reaching the field.
     /// </summary>
-    void DesktopShortcut_Click(object sender, RoutedEventArgs e)
+    void RecordShortcut(Button field, DesktopShortcut[] shortcuts, int i)
     {
         if (recording != null) return;
-        var field = recording = (Button)sender;
-        var i = (int)field.Tag;
-        VirtualDesktops.Apply(register: false);
+        recording = field;
+        ApplyShortcuts(register: false);
         field.Content = "키 입력…";
         field.Focus();
 
@@ -154,14 +166,15 @@ public partial class SettingsWindow : Window
             recording = null;
             if (set != null)
             {
-                // One combination switches to one desktop, as on macOS.
+                // One combination does one thing, as on macOS, across the desktop and the window shortcuts.
                 if (set.Key != Key.None)
-                    foreach (var other in config.DesktopShortcuts.Where(o => o.Key == set.Key && o.Modifiers == set.Modifiers)) other.Key = Key.None;
-                config.DesktopShortcuts[i] = set;
+                    foreach (var other in config.DesktopShortcuts.Concat(config.WindowShortcuts).Where(o => o.Key == set.Key && o.Modifiers == set.Modifiers))
+                        other.Key = Key.None;
+                shortcuts[i] = set;
                 config.Save();
             }
-            VirtualDesktops.Apply();
-            SyncDesktopList();
+            ApplyShortcuts();
+            SyncShortcutLists();
         }
         void OnKey(object _, KeyEventArgs k)
         {

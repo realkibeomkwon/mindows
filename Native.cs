@@ -38,9 +38,10 @@ static class Native
     public const int GWL_EXSTYLE = -20;
     public const long WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x8000000;
     public const int SW_HIDE = 0, SW_MAXIMIZE = 3, SW_SHOW = 5, SW_MINIMIZE = 6, SW_RESTORE = 9;
-    public const uint WM_CLOSE = 0x10, GW_OWNER = 4, SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
+    public const long WS_EX_TOPMOST = 8;
+    public const uint WM_CLOSE = 0x10, GW_OWNER = 4, SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
     public const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3, ABM_GETSTATE = 4, ABM_SETSTATE = 10;
-    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2);
 
     public delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
     public delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
@@ -95,8 +96,10 @@ static class Native
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(long pt, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr mon, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
     public struct Margins { public int Left, Right, Top, Bottom; }
     [DllImport("dwmapi.dll")] public static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref Margins margins);
@@ -211,6 +214,38 @@ static class Native
             return true;
         }, IntPtr.Zero);
         return list;
+    }
+
+    /// <summary>Work area (the monitor less app bars such as the menu bar and the dock) of every monitor, the one holding the window first.</summary>
+    public static List<RECT> WorkAreas(IntPtr h)
+    {
+        var current = MonitorFromWindow(h, 2); // MONITOR_DEFAULTTONEAREST
+        var list = new List<(IntPtr mon, RECT work)>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (mon, _, _, _) =>
+        {
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(mon, ref mi)) list.Add((mon, mi.rcWork));
+            return true;
+        }, IntPtr.Zero);
+        var i = Math.Max(0, list.FindIndex(m => m.mon == current));
+        return list.Skip(i).Concat(list.Take(i)).Select(m => m.work).ToList();
+    }
+
+    /// <summary>The window's visible frame, without the invisible resize borders GetWindowRect includes.</summary>
+    public static RECT VisibleBounds(IntPtr h)
+    {
+        GetWindowRect(h, out var r);
+        return DwmGetWindowAttribute(h, 9, out RECT f, Marshal.SizeOf<RECT>()) == 0 ? f : r; // DWMWA_EXTENDED_FRAME_BOUNDS
+    }
+
+    /// <summary>Moves and sizes the window so its visible frame is r.</summary>
+    public static void SetVisibleBounds(IntPtr h, RECT r)
+    {
+        GetWindowRect(h, out var w);
+        var f = VisibleBounds(h);
+        SetWindowPos(h, IntPtr.Zero, r.Left - (f.Left - w.Left), r.Top - (f.Top - w.Top),
+            r.Right - r.Left + (f.Left - w.Left) + (w.Right - f.Right), r.Bottom - r.Top + (f.Top - w.Top) + (w.Bottom - f.Bottom),
+            SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     /// <summary>Bounds and DPI scale of the named monitor; null once it is gone.</summary>

@@ -392,5 +392,15 @@
                 <TextBlock x:Name="DesktopCount" Opacity="0.6" Margin="2,0,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </TabItem>
+
+        <TabItem Header="윈도우" Tag="&#xE80A;" Background="#AF52DE">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel x:Name="WindowShortcutList"/>
+                </Border>
+                <TextBlock Opacity="0.6" Margin="2,0,0,0" TextWrapping="Wrap"
+                           Text="윈도우 메뉴의 이동 및 크기 조절을 맨 앞의 창에 바로 적용하는 단축키입니다. 칸을 클릭한 뒤 조합을 누르면 저장되고, Backspace나 Delete를 누르면 없음으로 지워집니다. Esc는 취소입니다."/>
+            </StackPanel>
+        </TabItem>
     </TabControl>
 </Window>

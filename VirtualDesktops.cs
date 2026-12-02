@@ -45,20 +45,23 @@ static class VirtualDesktops
     }
 
     /// <summary>Registers the shortcuts again; off, it only lets go of them, so the settings recorder can receive them as keys.</summary>
-    public static void Apply(bool register = true)
+    public static void Apply(bool register = true) => Register(hotkeys!.Handle, config!.DesktopShortcuts, Failed, register);
+
+    /// <summary>Registers each shortcut on the window as hotkey id index + 1, noting in failed those RegisterHotKey refused; off, only unregisters.</summary>
+    public static void Register(IntPtr window, DesktopShortcut[] shortcuts, bool[] failed, bool register)
     {
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < shortcuts.Length; i++)
         {
-            UnregisterHotKey(hotkeys!.Handle, i + 1);
-            var s = config!.DesktopShortcuts[i];
+            UnregisterHotKey(window, i + 1);
+            var s = shortcuts[i];
             // ModifierKeys has the MOD_ALT/CONTROL/SHIFT/WIN values; MOD_NOREPEAT keeps a held key from switching again.
             // A hand-edited entry without Ctrl, Alt or Win would take a key away from typing everywhere, so it is skipped.
             if (!register || s.Key == Key.None || (s.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) == 0)
             {
-                Failed[i] = false;
+                failed[i] = false;
                 continue;
             }
-            Failed[i] = !RegisterHotKey(hotkeys.Handle, i + 1, (uint)s.Modifiers | 0x4000, (uint)KeyInterop.VirtualKeyFromKey(s.Key));
+            failed[i] = !RegisterHotKey(window, i + 1, (uint)s.Modifiers | 0x4000, (uint)KeyInterop.VirtualKeyFromKey(s.Key));
         }
     }
 

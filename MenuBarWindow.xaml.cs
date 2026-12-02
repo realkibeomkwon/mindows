@@ -826,14 +826,40 @@ public partial class MenuBarWindow : Window
     {
         var h = foreground;
         var ok = HasAppWindow;
+        var arrange = new MenuItem { Header = "이동 및 크기 조절", IsEnabled = ok };
+        string? Shortcut(int i) => config.WindowShortcuts[i] is { Key: not Key.None } s ? VirtualDesktops.Describe(s) : null;
+        foreach (var (p, i) in WindowLayout.Placements.Select((p, i) => (p, i)))
+        {
+            if (i is 4) arrange.Items.Add(new Separator()); // halves, then quarters
+            arrange.Items.Add(Menus.Item(p.Name, () => WindowLayout.Place(h, p.X, p.Y, p.W, p.H), shortcut: Shortcut(i)));
+        }
+        arrange.Items.Add(new Separator());
+        var last = WindowLayout.Placements.Length;
+        arrange.Items.Add(Menus.Item(WindowLayout.RestoreName, () => WindowLayout.Restore(h), WindowLayout.CanRestore(h), shortcut: Shortcut(last)));
+        var topmost = ok && (GetWindowLongPtr(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
         var items = new List<Control?>
         {
             Menus.Item("최소화", () => ShowWindow(h, SW_MINIMIZE), ok),
             Menus.Item("확대/축소", () => ShowWindow(h, IsZoomed(h) ? SW_RESTORE : SW_MAXIMIZE), ok),
             Menus.Item("닫기", () => Sys.Close(h), ok),
+            null,
+            Menus.Item("채우기", () => WindowLayout.Place(h, 0, 0, 1, 1), ok),
+            Menus.Item("가운데로", () => WindowLayout.Center(h), ok),
+            arrange,
         };
+        if (Monitors().Count > 1) items.Add(Menus.Item("다음 디스플레이로 이동", () => WindowLayout.MoveToNextDisplay(h), ok));
+        items.Add(Menus.Item("항상 위에 표시", () =>
+            SetWindowPos(h, topmost ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), ok, topmost));
         if (ok)
         {
+            items.Add(null);
+            items.Add(Menus.Item("모두 앞으로 가져오기", () =>
+            {
+                // Raised bottom first so they keep their order, all above other apps' windows; h stays in front.
+                foreach (var w in ForegroundAppWindows().Where(w => w != h && !IsIconic(w)).Reverse())
+                    SetWindowPos(w, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // HWND_TOP
+                Sys.Focus(h);
+            }));
             items.Add(null);
             foreach (var w in ForegroundAppWindows())
                 items.Add(Menus.Item(WindowText(w) is { Length: > 0 } t ? t : foregroundApp!.Name, () => Sys.Focus(w), isChecked: w == h));

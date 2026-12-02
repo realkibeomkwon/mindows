@@ -60,6 +60,8 @@ public class Config
     {
         Key.OemComma, Key.OemPeriod, Key.OemQuestion, Key.L, Key.OemSemicolon, Key.OemQuotes, Key.P, Key.OemOpenBrackets, Key.OemCloseBrackets,
     }.Select(k => new DesktopShortcut { Modifiers = ModifierKeys.Control | ModifierKeys.Alt, Key = k }).ToArray();
+    /// <summary>WindowLayout.ShortcutNames in order: halves, quarters, then 이전 크기로 복원. None by default, as Windows already takes Win with the arrows.</summary>
+    public DesktopShortcut[] WindowShortcuts { get; set; } = WindowLayout.ShortcutNames.Select(_ => new DesktopShortcut()).ToArray();
 
     public static Config Load()
     {
@@ -74,6 +76,7 @@ public class Config
                 loaded.HiddenTrayIcons ??= Array.Empty<string>();
                 if (loaded.HotCorners is not { Length: 4 } || loaded.HotCorners.Any(c => c is null)) loaded.HotCorners = new Config().HotCorners;
                 if (loaded.DesktopShortcuts is not { Length: 9 } || loaded.DesktopShortcuts.Any(s => s is null)) loaded.DesktopShortcuts = new Config().DesktopShortcuts;
+                if (loaded.WindowShortcuts?.Length != WindowLayout.ShortcutNames.Length || loaded.WindowShortcuts.Any(s => s is null)) loaded.WindowShortcuts = new Config().WindowShortcuts;
                 return loaded;
             }
         }

@@ -58,6 +58,7 @@ public partial class App : Application
         SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(() => SyncMonitors(config, openSettings));
         HotCorners.Start(config);
         VirtualDesktops.Start(config);
+        WindowLayout.Start(config);
     }
 
     static App()
